@@ -1,0 +1,39 @@
+services:
+  kai9000:
+    image: ${KAI9000_IMAGE:-kai9000:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "9000"
+    restart: unless-stopped
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
+      GROQ_API_URL: ${GROQ_API_URL:-https://api.groq.com/openai/v1/chat/completions}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-groq/llama-3.3-70b-versatile}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      KAI9000_API_TOKEN: ${KAI9000_API_TOKEN:?Set KAI9000_API_TOKEN in Coolify}
+      KAI9000_IMAGE: ${KAI9000_IMAGE:-kai9000:local}
+      KAI9000_WORKSPACE_VOLUME: ${KAI9000_WORKSPACE_VOLUME:-kai9000-workspace}
+      COOLIFY_WEBHOOK_URL: ${COOLIFY_WEBHOOK_URL:-}
+      COOLIFY_API_TOKEN: ${COOLIFY_API_TOKEN:-}
+      COOLIFY_API_URL: ${COOLIFY_API_URL:-}
+      COOLIFY_APPLICATION_UUID: ${COOLIFY_APPLICATION_UUID:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      MAX_RETRIES: ${MAX_RETRIES:-3}
+      TASK_TIMEOUT_SECONDS: ${TASK_TIMEOUT_SECONDS:-1800}
+      KAI9000_DB: /data/kai9000.db
+      KAI9000_HOST: 0.0.0.0
+      KAI9000_PORT: 9000
+      DOCKER_GID: ${DOCKER_GID:-0}
+    volumes:
+      - kai-data:/data
+      - kai9000-workspace:/workspace
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  kai-data:
+  kai9000-workspace:
+    name: ${KAI9000_WORKSPACE_VOLUME:-kai9000-workspace}

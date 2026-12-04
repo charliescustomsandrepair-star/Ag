@@ -1,0 +1,4 @@
+# OpenHands agent runtime (keep SDK and tools versions aligned).
+openhands-sdk==1.65.0
+openhands-tools==1.65.0
+pytest>=8.3.0

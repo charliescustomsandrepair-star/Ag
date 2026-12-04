@@ -1,0 +1,96 @@
+name: Autonomous Kai 9000 Agent
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      intent:
+        description: Engineering intent
+        required: true
+        default: Research the repository, validate it, and implement required fixes
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Continuous validation
+        run: python -m unittest discover -s tests -v
+
+      - name: Dispatch autonomous task
+        env:
+          KAI9000_WEBHOOK_URL: ${{ secrets.KAI9000_WEBHOOK_URL }}
+          KAI9000_API_TOKEN: ${{ secrets.KAI9000_API_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AGENT_INTENT: ${{ inputs.intent }}
+        run: |
+          if [ -z "$KAI9000_WEBHOOK_URL" ]; then
+            echo "::error::Configure repository secret KAI9000_WEBHOOK_URL"
+            exit 1
+          fi
+          if [ -z "$KAI9000_API_TOKEN" ]; then
+            echo "::error::Configure repository secret KAI9000_API_TOKEN"
+            exit 1
+          fi
+          case "$KAI9000_WEBHOOK_URL" in
+            https://*) ;;
+            *) echo "::error::KAI9000_WEBHOOK_URL must use HTTPS"; exit 1 ;;
+          esac
+          python - <<'PY'
+          import json
+          import os
+          import time
+          import urllib.request
+
+          intent = os.getenv("AGENT_INTENT") or "Research the repository, run validation, and implement required fixes"
+          repository = f"{os.getenv('GITHUB_SERVER_URL')}/{os.getenv('GITHUB_REPOSITORY')}.git"
+          endpoint = os.environ["KAI9000_WEBHOOK_URL"].rstrip("/")
+          headers = {
+              "Authorization": f"Bearer {os.environ['KAI9000_API_TOKEN']}",
+              "Content-Type": "application/json",
+          }
+
+          def request(url, data=None):
+              req = urllib.request.Request(url, data=data, headers=headers)
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  return json.loads(response.read().decode())
+
+          task = request(
+              endpoint,
+              json.dumps(
+                  {
+                      "intent": intent,
+                      "repository": repository,
+                      "github_token": os.environ["GITHUB_TOKEN"],
+                  }
+              ).encode(),
+          )
+          task_id = task["id"]
+          print(f"Dispatched task {task_id}")
+          deadline = time.monotonic() + 2100
+          while time.monotonic() < deadline:
+              task = request(f"{endpoint}/{task_id}")
+              print(f"Task status: {task['status']}")
+              if task["status"] == "succeeded":
+                  print(json.dumps(task.get("result"), indent=2))
+                  break
+              if task["status"] == "failed":
+                  raise SystemExit(json.dumps(task.get("result"), indent=2))
+              time.sleep(10)
+          else:
+              raise SystemExit(f"Timed out waiting for task {task_id}")
+          PY
