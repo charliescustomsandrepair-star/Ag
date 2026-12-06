@@ -2,8 +2,8 @@ services:
   ollama:
     image: ollama/ollama:latest
     restart: unless-stopped
-    expose:
-      - "11434"
+    ports:
+      - "11434:11434"
     volumes:
       - ollama-models:/root/.ollama
     healthcheck:

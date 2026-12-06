@@ -4,8 +4,12 @@
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2": {}
   },
-  "forwardPorts": [9000],
+  "forwardPorts": [9000, 11434],
   "portsAttributes": {
+    "11434": {
+      "label": "Ollama (Kai 9000 app)",
+      "onAutoForward": "notify"
+    },
     "9000": {
       "label": "Kai9000",
       "onAutoForward": "notify"
