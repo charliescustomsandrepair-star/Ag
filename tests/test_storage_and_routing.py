@@ -77,7 +77,7 @@ class Kai9000Tests(unittest.TestCase):
                 self.kai.run_openhands("/tmp/task-1", task, 60)
         worker_env = run.call_args.kwargs["env"]
         self.assertEqual(worker_env["LLM_BASE_URL"], "http://ollama:11434/v1")
-        self.assertEqual(worker_env["LLM_MODEL"], "openai/brianmatzelle/qwen3-coder-heretic:30b")
+        self.assertEqual(worker_env["LLM_MODEL"], "openai/huihui_ai/qwen2.5-coder-abliterate:14b")
         self.assertEqual(worker_env["LLM_API_KEY"], "ollama")
 
     def test_openhands_dispatches_sdk_worker_with_workspace_and_llm_config(self):
@@ -95,7 +95,7 @@ class Kai9000Tests(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "LLM_MODEL": "openai/brianmatzelle/qwen3-coder-heretic:30b",
+                "LLM_MODEL": "openai/huihui_ai/qwen2.5-coder-abliterate:14b",
                 "KAI9000_WORKSPACE_VOLUME": "kai9000-workspace",
             },
             clear=True,

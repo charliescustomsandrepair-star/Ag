@@ -113,7 +113,7 @@ class WorkerLocalModeTests(unittest.TestCase):
         # Dummy key is supplied internally; the user never provides one.
         self.assertEqual(kwargs["api_key"], "ollama")
         self.assertEqual(kwargs["base_url"], LOCAL_BASE_URL)
-        self.assertEqual(kwargs["model"], "openai/brianmatzelle/qwen3-coder-heretic:30b")
+        self.assertEqual(kwargs["model"], "openai/huihui_ai/qwen2.5-coder-abliterate:14b")
 
     def test_worker_honors_explicit_local_model(self):
         self.run_main(
@@ -131,7 +131,7 @@ class WorkerLocalModeTests(unittest.TestCase):
         kwargs = RecordingLLM.instances[0].kwargs
         self.assertEqual(kwargs["api_key"], "ollama")
         self.assertEqual(kwargs["base_url"], LOCAL_BASE_URL)
-        self.assertEqual(kwargs["model"], "openai/brianmatzelle/qwen3-coder-heretic:30b")
+        self.assertEqual(kwargs["model"], "openai/huihui_ai/qwen2.5-coder-abliterate:14b")
 
 
 def completed(stdout="", returncode=0, stderr=""):
@@ -169,7 +169,7 @@ class OrchestratorLocalModeTests(unittest.TestCase):
         worker_env = run.call_args.kwargs["env"]
         self.assertEqual(worker_env["LLM_API_KEY"], "ollama")
         self.assertEqual(worker_env["LLM_BASE_URL"], LOCAL_BASE_URL)
-        self.assertEqual(worker_env["LLM_MODEL"], "openai/brianmatzelle/qwen3-coder-heretic:30b")
+        self.assertEqual(worker_env["LLM_MODEL"], "openai/huihui_ai/qwen2.5-coder-abliterate:14b")
         command = run.call_args.args[0]
         network_index = command.index("--network")
         self.assertEqual(command[network_index + 1], "kai9000-net")
@@ -180,7 +180,7 @@ class OrchestratorLocalModeTests(unittest.TestCase):
         worker_env = run.call_args.kwargs["env"]
         self.assertEqual(worker_env["LLM_API_KEY"], "ollama")
         self.assertEqual(worker_env["LLM_BASE_URL"], LOCAL_BASE_URL)
-        self.assertEqual(worker_env["LLM_MODEL"], "openai/brianmatzelle/qwen3-coder-heretic:30b")
+        self.assertEqual(worker_env["LLM_MODEL"], "openai/huihui_ai/qwen2.5-coder-abliterate:14b")
         # The prompt carries the raw task intent (no enrichment step).
         prompt = json.loads(run.call_args.kwargs["input"])["intent"]
         self.assertTrue(prompt.startswith("implement a feature\n\nBefore finishing,"))
