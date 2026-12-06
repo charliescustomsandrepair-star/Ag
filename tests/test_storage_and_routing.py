@@ -58,10 +58,10 @@ class Kai9000Tests(unittest.TestCase):
         self.assertFalse(result["deployed"])
         self.assertIn("Configure COOLIFY", result["reason"])
 
-    def test_openhands_requires_an_llm_key_before_starting_a_worker(self):
+    def test_openhands_requires_an_llm_before_starting_a_worker(self):
         task = Task("task-1", "implement a feature", None)
         with patch.dict(os.environ, {}, clear=True):
-            with self.assertRaisesRegex(ConfigurationError, "LLM_API_KEY or GROQ_API_KEY"):
+            with self.assertRaisesRegex(ConfigurationError, "LLM_BASE_URL.*LLM_API_KEY/GROQ_API_KEY"):
                 self.kai.run_openhands("/tmp/task-1", task, 60)
 
     def test_openhands_dispatches_sdk_worker_with_workspace_and_llm_config(self):

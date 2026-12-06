@@ -2,19 +2,38 @@
 
 Kai 9000 is an authenticated orchestration service for Git-triggered autonomous software work.
 It provides persistent SQLite task history, intent routing, bounded retries, isolated
-OpenHands SDK workers, validation, optional Groq synthesis, and optional Coolify deployment.
+OpenHands SDK workers, validation, a bundled local LLM (Ollama), optional Groq synthesis,
+and optional Coolify deployment.
 
 ## Quick start
 
 ```sh
 cp .env.example .env
-# Add GROQ_API_KEY (or LLM_API_KEY) before submitting tasks.
 ./scripts/bootstrap.sh
 ```
 
-Bootstrap generates a private `KAI9000_API_TOKEN` in `.env`, builds and starts the service,
-and runs local checks. Add an LLM provider key before submitting tasks. Run
-`./scripts/verify.sh` to review local and optional integration configuration.
+No LLM API key is required: the Compose stack includes an Ollama service and Kai talks to
+it over its OpenAI-compatible endpoint. Bootstrap generates a private `KAI9000_API_TOKEN`
+in `.env`, builds and starts the services, pulls the local model into the Ollama volume,
+and runs local checks. Run `./scripts/verify.sh` to review local and optional integration
+configuration.
+
+## Local LLM (default, no API key)
+
+- The `ollama` service (official `ollama/ollama` image) serves the model on the internal
+  Compose network at `http://ollama:11434/v1`; port 11434 is not published to the host.
+- Default model: `qwen2.5-coder:7b` (`OLLAMA_MODEL`), exposed to OpenHands as
+  `LLM_MODEL=openai/qwen2.5-coder:7b`. Qwen2.5-Coder 7B is a code-specialized model with
+  tool-calling support and a 128k context window that runs on modest hardware; point
+  `OLLAMA_MODEL`/`LLM_MODEL` at a larger tag (for example `qwen2.5-coder:14b`) on bigger
+  machines. `./scripts/pull_model.sh` downloads the model into the `ollama-models` volume
+  and is idempotent — bootstrap runs it automatically.
+- Worker containers join the `kai9000-net` network (`KAI9000_WORKER_NETWORK`) so they can
+  resolve the `ollama` hostname.
+- Hosted providers stay optional: set `LLM_API_KEY` (or `GROQ_API_KEY`) plus a matching
+  `LLM_MODEL` such as `groq/llama-3.3-70b-versatile`, and clear `LLM_BASE_URL`, to run
+  tasks against a hosted model instead. `GROQ_API_KEY` alone also enables the optional
+  Groq intent-synthesis step.
 
 The API is available at `http://localhost:9000`.
 
@@ -54,16 +73,20 @@ to the OpenHands worker or saved in SQLite.
 ## Coolify deployment
 
 Create a Docker Compose application in Coolify and set its compose file to `coolify.yml`.
-Configure `KAI9000_API_TOKEN` and one LLM key (`LLM_API_KEY` or `GROQ_API_KEY`) in Coolify.
-Set the optional Coolify deployment variables if tasks should trigger deployments. Expose
-port `9000` behind HTTPS and preserve the declared data/workspace volumes.
+Configure `KAI9000_API_TOKEN` in Coolify — no LLM key is needed, the bundled Ollama service
+runs the model locally (pull it once with `./scripts/pull_model.sh` or
+`docker compose exec ollama ollama pull qwen2.5-coder:7b`). Set the optional Coolify
+deployment variables if tasks should trigger deployments. Expose port `9000` behind HTTPS
+and preserve the declared data/workspace/model volumes. If Coolify renames the Compose
+network, set `KAI9000_WORKER_NETWORK` to the actual network name so worker containers can
+reach the `ollama` service.
 
 ## Security
 
 - Each OpenHands SDK worker runs in a separate container with 2 GB memory, CPU/process limits,
   dropped Linux capabilities, and no Docker socket. Repository validation also runs inside
-  that restricted worker before a task succeeds. Workers need outbound network access to
-  reach the configured LLM provider.
+  that restricted worker before a task succeeds. Workers join the Compose network to reach
+  the local Ollama service; with a hosted provider they need outbound network access instead.
 - Kai itself mounts `/var/run/docker.sock` to launch worker containers. Docker socket access
   grants control of the Docker host; only run Kai on a trusted host and expose port 9000 behind
   HTTPS and network access controls.

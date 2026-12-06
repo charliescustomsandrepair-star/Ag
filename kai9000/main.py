@@ -29,6 +29,17 @@ def load_env_file(path: str = ".env") -> None:
 
 
 load_env_file()
+
+
+def llm_configured() -> bool:
+    """True when tasks can run: a hosted key OR a local LLM endpoint."""
+    return bool(
+        os.getenv("LLM_API_KEY")
+        or os.getenv("GROQ_API_KEY")
+        or os.getenv("LLM_BASE_URL")
+    )
+
+
 DB_PATH = os.getenv("KAI9000_DB", "data/kai9000.db")
 store = Store(DB_PATH)
 kai = Kai9000(store)
@@ -128,8 +139,8 @@ class Handler(BaseHTTPRequestHandler):
                 if github_token is not None and not isinstance(github_token, str):
                     self.send_json(400, {"error": "github_token must be a string or null"})
                     return
-                if not (os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY")):
-                    self.send_json(503, {"error": "configure LLM_API_KEY or GROQ_API_KEY"})
+                if not llm_configured():
+                    self.send_json(503, {"error": "configure LLM_BASE_URL for a local LLM or set LLM_API_KEY/GROQ_API_KEY"})
                     return
                 task = kai.submit(intent, repository, github_token)
                 self.send_json(202, task)
@@ -144,8 +155,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not hmac.compare_digest(signature, expected):
                     self.send_json(401, {"error": "invalid GitHub webhook signature"})
                     return
-                if not (os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY")):
-                    self.send_json(503, {"error": "configure LLM_API_KEY or GROQ_API_KEY"})
+                if not llm_configured():
+                    self.send_json(503, {"error": "configure LLM_BASE_URL for a local LLM or set LLM_API_KEY/GROQ_API_KEY"})
                     return
                 payload = json.loads(body.decode()) if body else {}
                 if not isinstance(payload, dict):

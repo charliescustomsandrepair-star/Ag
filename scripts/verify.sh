@@ -38,10 +38,12 @@ if [ -f .env ]; then
   set +a
 fi
 
-if [ -n "${LLM_API_KEY:-}" ] || [ -n "${GROQ_API_KEY:-}" ]; then
+if [ -n "${LLM_BASE_URL:-}" ]; then
+  check_pass "Local LLM endpoint (LLM_BASE_URL) - no API key required"
+elif [ -n "${LLM_API_KEY:-}" ] || [ -n "${GROQ_API_KEY:-}" ]; then
   check_pass "LLM provider API key"
 else
-  printf 'MISSING: LLM_API_KEY or GROQ_API_KEY - required for OpenHands task execution\n'
+  printf 'MISSING: set LLM_BASE_URL for a local LLM (default stack) or LLM_API_KEY/GROQ_API_KEY for a hosted provider\n'
 fi
 
 if [ -n "${KAI9000_API_TOKEN:-}" ]; then

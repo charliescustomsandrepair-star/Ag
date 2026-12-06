@@ -1,8 +1,25 @@
 services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    expose:
+      - "11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
   kai9000:
     image: ${KAI9000_IMAGE:-kai9000:local}
     build: .
     restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
     ports:
       - "${KAI9000_PORT:-9000}:9000"
     healthcheck:
@@ -20,6 +37,13 @@ services:
       KAI9000_API_TOKEN: ${KAI9000_API_TOKEN:?Run scripts/bootstrap.sh to generate KAI9000_API_TOKEN}
       KAI9000_IMAGE: ${KAI9000_IMAGE:-kai9000:local}
       KAI9000_WORKSPACE_VOLUME: ${KAI9000_WORKSPACE_VOLUME:-kai9000-workspace}
+      # Local-first LLM: the bundled Ollama service needs no API key.
+      # Set LLM_API_KEY/GROQ_API_KEY (and LLM_MODEL) only to use a hosted provider instead.
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-openai/qwen2.5-coder:7b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:7b}
+      # Worker containers join this network so they can resolve "ollama".
+      KAI9000_WORKER_NETWORK: ${KAI9000_WORKER_NETWORK:-kai9000-net}
     group_add:
       - "${DOCKER_GID:-0}"
     volumes:
@@ -31,3 +55,8 @@ volumes:
   kai9000-data:
   kai9000-workspace:
     name: ${KAI9000_WORKSPACE_VOLUME:-kai9000-workspace}
+  ollama-models:
+
+networks:
+  default:
+    name: kai9000-net

@@ -287,10 +287,17 @@ class Kai9000:
         self, checkout: str, task: Task, timeout_seconds: float
     ) -> tuple[subprocess.CompletedProcess[str], str]:
         api_key = os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY")
-        if not api_key:
+        base_url = os.getenv("LLM_BASE_URL") or None
+        if not api_key and not base_url:
             raise ConfigurationError(
-                "Configure LLM_API_KEY or GROQ_API_KEY to run OpenHands tasks"
+                "Configure LLM_BASE_URL for a local LLM (for example the "
+                "bundled Ollama service) or set LLM_API_KEY/GROQ_API_KEY "
+                "to run OpenHands tasks"
             )
+        if not api_key:
+            # Local OpenAI-compatible endpoints (Ollama) ignore the key,
+            # but the worker's LLM client requires a non-empty value.
+            api_key = "ollama"
 
         image = os.getenv("KAI9000_IMAGE", "kai9000:local")
         prompt = (
@@ -311,25 +318,31 @@ class Kai9000:
             mount = f"type=bind,source={os.path.abspath(checkout)},target=/workspace"
             working_dir = "/workspace"
 
+        default_model = (
+            "openai/qwen2.5-coder:7b"
+            if base_url
+            else "groq/llama-3.3-70b-versatile"
+        )
         worker_environment = {
             "PATH": os.getenv("PATH", "/usr/local/bin:/usr/bin:/bin"),
             "HOME": os.getenv("HOME", "/home/kai"),
             "LLM_API_KEY": api_key,
-            "LLM_MODEL": os.getenv(
-                "LLM_MODEL", "groq/llama-3.3-70b-versatile"
-            ),
+            "LLM_MODEL": os.getenv("LLM_MODEL", default_model),
             "PYTHONPATH": "/app",
         }
-        base_url = os.getenv("LLM_BASE_URL")
         if base_url:
             worker_environment["LLM_BASE_URL"] = base_url
+        # Workers must share the Compose network to resolve the local LLM
+        # service hostname (for example "ollama"); fall back to the default
+        # bridge network for hosted providers.
+        worker_network = os.getenv("KAI9000_WORKER_NETWORK") or "bridge"
         for name in ("DOCKER_HOST", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "DOCKER_CONFIG"):
             if os.getenv(name):
                 worker_environment[name] = os.environ[name]
         command = [
             "docker", "run", "--rm",
             "--interactive",
-            "--network", "bridge",
+            "--network", worker_network,
             "--memory", "2g",
             "--cpus", "2",
             "--pids-limit", "256",
@@ -432,12 +445,22 @@ class Kai9000:
                 docker_daemon = result.returncode == 0
             except (OSError, subprocess.TimeoutExpired):
                 docker_daemon = False
+        def _module_available(name: str) -> bool:
+            try:
+                return importlib.util.find_spec(name) is not None
+            except (ImportError, ValueError):
+                return False
+
         return {
-            "llm": bool(os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY")),
+            "llm": bool(
+                os.getenv("LLM_API_KEY")
+                or os.getenv("GROQ_API_KEY")
+                or os.getenv("LLM_BASE_URL")
+            ),
+            "llm_local": bool(os.getenv("LLM_BASE_URL")),
             "groq_synthesis": bool(os.getenv("GROQ_API_KEY")),
             "openhands_sdk": (
-                importlib.util.find_spec("openhands") is not None
-                and importlib.util.find_spec("openhands.sdk") is not None
+                _module_available("openhands") and _module_available("openhands.sdk")
             ),
             "api_auth": bool(os.getenv("KAI9000_API_TOKEN")),
             "github_webhook_signature": bool(os.getenv("GITHUB_WEBHOOK_SECRET")),

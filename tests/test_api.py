@@ -20,6 +20,7 @@ class ApiAuthenticationTests(unittest.TestCase):
                 "KAI9000_API_TOKEN": "test-token",
                 "LLM_API_KEY": "",
                 "GROQ_API_KEY": "",
+                "LLM_BASE_URL": "",
                 "GITHUB_WEBHOOK_SECRET": "",
             },
         )

@@ -43,6 +43,8 @@ docker compose config >/dev/null
 if docker info >/dev/null 2>&1; then
   echo "Docker daemon: available"
   docker compose up -d --build
+  # Provision the local LLM model (idempotent; no API key required).
+  ./scripts/pull_model.sh
 else
   echo "Docker daemon: unavailable; skipped container startup"
 fi
