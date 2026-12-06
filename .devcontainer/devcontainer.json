@@ -1,0 +1,15 @@
+{
+  "name": "Kai9000",
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [9000],
+  "portsAttributes": {
+    "9000": {
+      "label": "Kai9000",
+      "onAutoForward": "notify"
+    }
+  },
+  "postStartCommand": "nohup ./scripts/bootstrap.sh > /tmp/kai9000-bootstrap.log 2>&1 & echo Kai9000 bootstrap started"
+}
