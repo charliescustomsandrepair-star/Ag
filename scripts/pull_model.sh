@@ -7,7 +7,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 
-MODEL="${OLLAMA_MODEL:-qwen2.5-coder:7b}"
+MODEL="${OLLAMA_MODEL:-qwen3-coder:30b}"
 
 if ! docker info >/dev/null 2>&1; then
   echo "Docker daemon unavailable; skipped model pull for $MODEL"

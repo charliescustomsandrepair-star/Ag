@@ -79,32 +79,6 @@ class Kai9000:
         thread.start()
         return self.store.get_task(task.id)
 
-    def groq_enrich(self, intent: str) -> str:
-        api_key = os.getenv("GROQ_API_KEY")
-        if not api_key:
-            return intent
-        payload = json.dumps({
-            "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-            "messages": [
-                {"role": "system", "content": "Convert this developer request into one concise, actionable engineering task."},
-                {"role": "user", "content": intent},
-            ],
-            "temperature": 0,
-        }).encode()
-        request = urllib.request.Request(
-            os.getenv("GROQ_API_URL", "https://api.groq.com/openai/v1/chat/completions"),
-            data=payload,
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=20) as response:
-                result = json.loads(response.read().decode())
-            return result["choices"][0]["message"]["content"].strip()
-        except Exception as error:
-            self.store.add_event(None, "warning", f"Groq unavailable; using local routing: {error}")
-            return intent
-
     def clone_repository(
         self, task: Task, timeout_seconds: float = 120
     ) -> str:
@@ -286,22 +260,15 @@ class Kai9000:
     def run_openhands(
         self, checkout: str, task: Task, timeout_seconds: float
     ) -> tuple[subprocess.CompletedProcess[str], str]:
-        api_key = os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY")
-        base_url = os.getenv("LLM_BASE_URL") or None
-        if not api_key and not base_url:
-            raise ConfigurationError(
-                "Configure LLM_BASE_URL for a local LLM (for example the "
-                "bundled Ollama service) or set LLM_API_KEY/GROQ_API_KEY "
-                "to run OpenHands tasks"
-            )
-        if not api_key:
-            # Local OpenAI-compatible endpoints (Ollama) ignore the key,
-            # but the worker's LLM client requires a non-empty value.
-            api_key = "ollama"
+        # The bundled Ollama service needs no API key. Ollama ignores the
+        # key, but the worker's LLM client requires a non-empty value, so a
+        # fixed dummy is passed internally.
+        base_url = os.getenv("LLM_BASE_URL") or "http://ollama:11434/v1"
+        api_key = "ollama"
 
         image = os.getenv("KAI9000_IMAGE", "kai9000:local")
         prompt = (
-            self.groq_enrich(task.intent)
+            task.intent
             + "\n\nBefore finishing, run the repository's appropriate tests and validation "
             "commands, fix any failures caused by your changes, and summarize the results."
         )
@@ -318,23 +285,16 @@ class Kai9000:
             mount = f"type=bind,source={os.path.abspath(checkout)},target=/workspace"
             working_dir = "/workspace"
 
-        default_model = (
-            "openai/qwen2.5-coder:7b"
-            if base_url
-            else "groq/llama-3.3-70b-versatile"
-        )
         worker_environment = {
             "PATH": os.getenv("PATH", "/usr/local/bin:/usr/bin:/bin"),
             "HOME": os.getenv("HOME", "/home/kai"),
             "LLM_API_KEY": api_key,
-            "LLM_MODEL": os.getenv("LLM_MODEL", default_model),
+            "LLM_MODEL": os.getenv("LLM_MODEL", "openai/qwen3-coder:30b"),
+            "LLM_BASE_URL": base_url,
             "PYTHONPATH": "/app",
         }
-        if base_url:
-            worker_environment["LLM_BASE_URL"] = base_url
         # Workers must share the Compose network to resolve the local LLM
-        # service hostname (for example "ollama"); fall back to the default
-        # bridge network for hosted providers.
+        # service hostname ("ollama").
         worker_network = os.getenv("KAI9000_WORKER_NETWORK") or "bridge"
         for name in ("DOCKER_HOST", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "DOCKER_CONFIG"):
             if os.getenv(name):
@@ -452,13 +412,10 @@ class Kai9000:
                 return False
 
         return {
-            "llm": bool(
-                os.getenv("LLM_API_KEY")
-                or os.getenv("GROQ_API_KEY")
-                or os.getenv("LLM_BASE_URL")
-            ),
-            "llm_local": bool(os.getenv("LLM_BASE_URL")),
-            "groq_synthesis": bool(os.getenv("GROQ_API_KEY")),
+            # The bundled local model (Ollama) is always configured; no API
+            # key is required.
+            "llm": True,
+            "llm_local": True,
             "openhands_sdk": (
                 _module_available("openhands") and _module_available("openhands.sdk")
             ),

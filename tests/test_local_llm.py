@@ -1,4 +1,4 @@
-"""Local-LLM mode: tasks must run with NO API key when LLM_BASE_URL is set."""
+"""Bundled local LLM: tasks must run with NO API key at all."""
 import contextlib
 import importlib.machinery
 import io
@@ -73,7 +73,7 @@ def install_fake_sdk_modules():
 install_fake_sdk_modules()
 
 from kai9000 import worker  # noqa: E402
-from kai9000.orchestrator import ConfigurationError, Kai9000, Task  # noqa: E402
+from kai9000.orchestrator import Kai9000, Task  # noqa: E402
 from kai9000.storage import Store  # noqa: E402
 
 LOCAL_BASE_URL = "http://ollama:11434/v1"
@@ -113,30 +113,25 @@ class WorkerLocalModeTests(unittest.TestCase):
         # Dummy key is supplied internally; the user never provides one.
         self.assertEqual(kwargs["api_key"], "ollama")
         self.assertEqual(kwargs["base_url"], LOCAL_BASE_URL)
-        self.assertEqual(kwargs["model"], "openai/qwen2.5-coder:7b")
+        self.assertEqual(kwargs["model"], "openai/qwen3-coder:30b")
 
     def test_worker_honors_explicit_local_model(self):
         self.run_main(
             {"intent": "fix the parser"},
-            {"LLM_BASE_URL": LOCAL_BASE_URL, "LLM_MODEL": "openai/qwen2.5-coder:14b"},
+            {"LLM_BASE_URL": LOCAL_BASE_URL, "LLM_MODEL": "openai/custom-coder-model"},
         )
         self.assertEqual(
-            RecordingLLM.instances[0].kwargs["model"], "openai/qwen2.5-coder:14b"
+            RecordingLLM.instances[0].kwargs["model"], "openai/custom-coder-model"
         )
 
-    def test_worker_without_key_or_base_url_still_raises(self):
-        with self.assertRaisesRegex(RuntimeError, "LLM_BASE_URL"):
-            self.run_main({"intent": "do work"}, {})
-
-    def test_worker_hosted_key_path_unchanged(self):
-        self.run_main(
-            {"intent": "fix the parser"},
-            {"LLM_API_KEY": "test-key-not-a-real-secret"},
-        )
+    def test_worker_runs_with_empty_environment(self):
+        # No key and no base URL: defaults to the bundled Ollama service.
+        output = self.run_main({"intent": "do work"}, {})
+        self.assertIn("KAI9000_RESULT=", output)
         kwargs = RecordingLLM.instances[0].kwargs
-        self.assertEqual(kwargs["api_key"], "test-key-not-a-real-secret")
-        self.assertIsNone(kwargs["base_url"])
-        self.assertEqual(kwargs["model"], "groq/llama-3.3-70b-versatile")
+        self.assertEqual(kwargs["api_key"], "ollama")
+        self.assertEqual(kwargs["base_url"], LOCAL_BASE_URL)
+        self.assertEqual(kwargs["model"], "openai/qwen3-coder:30b")
 
 
 def completed(stdout="", returncode=0, stderr=""):
@@ -157,11 +152,10 @@ class OrchestratorLocalModeTests(unittest.TestCase):
         marker = json.dumps({"execution_status": "finished", "validation": "ok"})
         result = completed(stdout=f"KAI9000_RESULT={marker}")
         with patch.dict(os.environ, env, clear=True):
-            with patch.object(self.kai, "groq_enrich", return_value="prompt"):
-                with patch(
-                    "kai9000.orchestrator.subprocess.run", return_value=result
-                ) as run:
-                    outcome = self.kai.run_openhands("/tmp/agent", task, 60)
+            with patch(
+                "kai9000.orchestrator.subprocess.run", return_value=result
+            ) as run:
+                outcome = self.kai.run_openhands("/tmp/agent", task, 60)
         return outcome, run
 
     def test_run_openhands_without_key_in_local_mode(self):
@@ -175,16 +169,21 @@ class OrchestratorLocalModeTests(unittest.TestCase):
         worker_env = run.call_args.kwargs["env"]
         self.assertEqual(worker_env["LLM_API_KEY"], "ollama")
         self.assertEqual(worker_env["LLM_BASE_URL"], LOCAL_BASE_URL)
-        self.assertEqual(worker_env["LLM_MODEL"], "openai/qwen2.5-coder:7b")
+        self.assertEqual(worker_env["LLM_MODEL"], "openai/qwen3-coder:30b")
         command = run.call_args.args[0]
         network_index = command.index("--network")
         self.assertEqual(command[network_index + 1], "kai9000-net")
 
-    def test_run_openhands_without_key_or_base_url_raises(self):
-        task = Task("task-1", "implement a feature", None)
-        with patch.dict(os.environ, {}, clear=True):
-            with self.assertRaisesRegex(ConfigurationError, "LLM_BASE_URL"):
-                self.kai.run_openhands("/tmp/agent", task, 60)
+    def test_run_openhands_defaults_to_bundled_llm_with_empty_env(self):
+        (_, validation), run = self.run_openhands({})
+        self.assertEqual(validation, "ok")
+        worker_env = run.call_args.kwargs["env"]
+        self.assertEqual(worker_env["LLM_API_KEY"], "ollama")
+        self.assertEqual(worker_env["LLM_BASE_URL"], LOCAL_BASE_URL)
+        self.assertEqual(worker_env["LLM_MODEL"], "openai/qwen3-coder:30b")
+        # The prompt carries the raw task intent (no enrichment step).
+        prompt = json.loads(run.call_args.kwargs["input"])["intent"]
+        self.assertTrue(prompt.startswith("implement a feature\n\nBefore finishing,"))
 
     def test_diagnostics_llm_ready_in_local_mode(self):
         with patch.dict(os.environ, {"LLM_BASE_URL": LOCAL_BASE_URL}, clear=True):
@@ -192,11 +191,13 @@ class OrchestratorLocalModeTests(unittest.TestCase):
         self.assertTrue(diagnostics["llm"])
         self.assertTrue(diagnostics["llm_local"])
 
-    def test_diagnostics_llm_not_ready_without_any_llm(self):
+    def test_diagnostics_llm_always_ready_without_configuration(self):
+        # The bundled local model is always configured; no key required.
         with patch.dict(os.environ, {}, clear=True):
             diagnostics = self.kai.diagnostics()
-        self.assertFalse(diagnostics["llm"])
-        self.assertFalse(diagnostics["llm_local"])
+        self.assertTrue(diagnostics["llm"])
+        self.assertTrue(diagnostics["llm_local"])
+        self.assertNotIn("groq_synthesis", diagnostics)
 
 
 class LocalModeApiTests(unittest.TestCase):
@@ -208,8 +209,6 @@ class LocalModeApiTests(unittest.TestCase):
             {
                 "KAI9000_DB": os.path.join(cls.temp_dir.name, "local-test.db"),
                 "KAI9000_API_TOKEN": "test-token",
-                "LLM_API_KEY": "",
-                "GROQ_API_KEY": "",
                 "LLM_BASE_URL": LOCAL_BASE_URL,
                 "GITHUB_WEBHOOK_SECRET": "",
             },

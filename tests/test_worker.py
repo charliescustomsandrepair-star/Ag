@@ -146,7 +146,7 @@ class WorkerMainTests(unittest.TestCase):
     def test_main_prints_result_marker(self):
         output = self.run_main(
             {"intent": "fix the parser"},
-            {"LLM_API_KEY": "test-key-not-a-real-secret", "LLM_MODEL": "groq/test"},
+            {},
         )
         marker = next(
             line.removeprefix("KAI9000_RESULT=")
@@ -160,11 +160,12 @@ class WorkerMainTests(unittest.TestCase):
 
     def test_main_requires_intent(self):
         with self.assertRaisesRegex(ValueError, "intent is required"):
-            self.run_main({}, {"LLM_API_KEY": "k"})
+            self.run_main({}, {})
 
-    def test_main_requires_api_key(self):
-        with self.assertRaisesRegex(RuntimeError, "LLM_API_KEY is required"):
-            self.run_main({"intent": "do work"}, {})
+    def test_main_runs_without_any_api_key(self):
+        # The bundled local LLM needs no API key; an empty environment works.
+        output = self.run_main({"intent": "do work"}, {})
+        self.assertIn("KAI9000_RESULT=", output)
 
     def test_main_rejects_unfinished_conversation(self):
         class ErrorState:
@@ -184,7 +185,7 @@ class WorkerMainTests(unittest.TestCase):
                 pass
 
         stdin = io.StringIO(json.dumps({"intent": "do work"}))
-        with patch.dict(os.environ, {"LLM_API_KEY": "k"}, clear=True):
+        with patch.dict(os.environ, {}, clear=True):
             with patch.object(sys, "stdin", stdin):
                 with patch.object(worker, "Conversation", ErrorConversation):
                     with self.assertRaisesRegex(RuntimeError, "execution status error"):

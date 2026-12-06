@@ -2,8 +2,8 @@
 
 Kai 9000 is an authenticated orchestration service for Git-triggered autonomous software work.
 It provides persistent SQLite task history, intent routing, bounded retries, isolated
-OpenHands SDK workers, validation, a bundled local LLM (Ollama), optional Groq synthesis,
-and optional Coolify deployment.
+OpenHands SDK workers, validation, a bundled local LLM (Ollama), and optional Coolify
+deployment.
 
 ## Quick start
 
@@ -22,18 +22,14 @@ configuration.
 
 - The `ollama` service (official `ollama/ollama` image) serves the model on the internal
   Compose network at `http://ollama:11434/v1`; port 11434 is not published to the host.
-- Default model: `qwen2.5-coder:7b` (`OLLAMA_MODEL`), exposed to OpenHands as
-  `LLM_MODEL=openai/qwen2.5-coder:7b`. Qwen2.5-Coder 7B is a code-specialized model with
-  tool-calling support and a 128k context window that runs on modest hardware; point
-  `OLLAMA_MODEL`/`LLM_MODEL` at a larger tag (for example `qwen2.5-coder:14b`) on bigger
-  machines. `./scripts/pull_model.sh` downloads the model into the `ollama-models` volume
-  and is idempotent — bootstrap runs it automatically.
+- Default model: `qwen3-coder:30b` (`OLLAMA_MODEL`), exposed to OpenHands as
+  `LLM_MODEL=openai/qwen3-coder:30b`. Qwen3-Coder 30B is a code-specialized model with
+  tool-calling support and a 256k context window. Point `OLLAMA_MODEL`/`LLM_MODEL` at a
+  different tag if you prefer another local model. `./scripts/pull_model.sh` downloads the
+  model into the `ollama-models` volume and is idempotent — bootstrap runs it automatically.
 - Worker containers join the `kai9000-net` network (`KAI9000_WORKER_NETWORK`) so they can
   resolve the `ollama` hostname.
-- Hosted providers stay optional: set `LLM_API_KEY` (or `GROQ_API_KEY`) plus a matching
-  `LLM_MODEL` such as `groq/llama-3.3-70b-versatile`, and clear `LLM_BASE_URL`, to run
-  tasks against a hosted model instead. `GROQ_API_KEY` alone also enables the optional
-  Groq intent-synthesis step.
+- The bundled local model needs no API key; the whole stack runs with zero keys.
 
 The API is available at `http://localhost:9000`.
 
@@ -75,7 +71,7 @@ to the OpenHands worker or saved in SQLite.
 Create a Docker Compose application in Coolify and set its compose file to `coolify.yml`.
 Configure `KAI9000_API_TOKEN` in Coolify — no LLM key is needed, the bundled Ollama service
 runs the model locally (pull it once with `./scripts/pull_model.sh` or
-`docker compose exec ollama ollama pull qwen2.5-coder:7b`). Set the optional Coolify
+`docker compose exec ollama ollama pull qwen3-coder:30b`). Set the optional Coolify
 deployment variables if tasks should trigger deployments. Expose port `9000` behind HTTPS
 and preserve the declared data/workspace/model volumes. If Coolify renames the Compose
 network, set `KAI9000_WORKER_NETWORK` to the actual network name so worker containers can
@@ -86,7 +82,7 @@ reach the `ollama` service.
 - Each OpenHands SDK worker runs in a separate container with 2 GB memory, CPU/process limits,
   dropped Linux capabilities, and no Docker socket. Repository validation also runs inside
   that restricted worker before a task succeeds. Workers join the Compose network to reach
-  the local Ollama service; with a hosted provider they need outbound network access instead.
+  the local Ollama service.
 - Kai itself mounts `/var/run/docker.sock` to launch worker containers. Docker socket access
   grants control of the Docker host; only run Kai on a trusted host and expose port 9000 behind
   HTTPS and network access controls.

@@ -20,8 +20,6 @@ class WebhookAndDeployApiTests(unittest.TestCase):
             {
                 "KAI9000_DB": os.path.join(cls.temp_dir.name, "webhook-test.db"),
                 "KAI9000_API_TOKEN": "test-token",
-                "LLM_API_KEY": "test-key-not-a-real-secret",
-                "GROQ_API_KEY": "",
                 "GITHUB_WEBHOOK_SECRET": "webhook-secret",
             },
         )

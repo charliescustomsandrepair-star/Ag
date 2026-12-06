@@ -32,12 +32,9 @@ load_env_file()
 
 
 def llm_configured() -> bool:
-    """True when tasks can run: a hosted key OR a local LLM endpoint."""
-    return bool(
-        os.getenv("LLM_API_KEY")
-        or os.getenv("GROQ_API_KEY")
-        or os.getenv("LLM_BASE_URL")
-    )
+    """True: the bundled local LLM (Ollama) needs no API key and is always
+    configured."""
+    return True
 
 
 DB_PATH = os.getenv("KAI9000_DB", "data/kai9000.db")
@@ -140,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(400, {"error": "github_token must be a string or null"})
                     return
                 if not llm_configured():
-                    self.send_json(503, {"error": "configure LLM_BASE_URL for a local LLM or set LLM_API_KEY/GROQ_API_KEY"})
+                    self.send_json(503, {"error": "the bundled local LLM is not available"})
                     return
                 task = kai.submit(intent, repository, github_token)
                 self.send_json(202, task)
@@ -156,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(401, {"error": "invalid GitHub webhook signature"})
                     return
                 if not llm_configured():
-                    self.send_json(503, {"error": "configure LLM_BASE_URL for a local LLM or set LLM_API_KEY/GROQ_API_KEY"})
+                    self.send_json(503, {"error": "the bundled local LLM is not available"})
                     return
                 payload = json.loads(body.decode()) if body else {}
                 if not isinstance(payload, dict):

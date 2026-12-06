@@ -18,9 +18,6 @@ class ApiAuthenticationTests(unittest.TestCase):
             {
                 "KAI9000_DB": os.path.join(cls.temp_dir.name, "api-test.db"),
                 "KAI9000_API_TOKEN": "test-token",
-                "LLM_API_KEY": "",
-                "GROQ_API_KEY": "",
-                "LLM_BASE_URL": "",
                 "GITHUB_WEBHOOK_SECRET": "",
             },
         )
@@ -67,18 +64,24 @@ class ApiAuthenticationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(payload["tasks"], [])
 
-    def test_task_submission_requires_an_llm_key(self):
-        status, payload = self.request(
-            "/tasks",
-            method="POST",
-            headers={
-                "Authorization": "Bearer test-token",
-                "Content-Type": "application/json",
-            },
-            body=b'{"intent":"run a task"}',
-        )
-        self.assertEqual(status, 503)
-        self.assertIn("LLM_API_KEY", payload["error"])
+    def test_task_submission_accepted_without_any_llm_key(self):
+        # The bundled local LLM needs no API key, so submission is accepted
+        # with no LLM configuration at all.
+        with patch.object(
+            self.app.kai, "submit", return_value={"id": "task-1", "status": "queued"}
+        ) as submit:
+            status, payload = self.request(
+                "/tasks",
+                method="POST",
+                headers={
+                    "Authorization": "Bearer test-token",
+                    "Content-Type": "application/json",
+                },
+                body=b'{"intent":"run a task"}',
+            )
+        self.assertEqual(status, 202)
+        self.assertEqual(payload["id"], "task-1")
+        submit.assert_called_once()
 
     def test_github_webhook_fails_closed_without_a_secret(self):
         status, payload = self.request(

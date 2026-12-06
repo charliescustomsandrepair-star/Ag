@@ -43,22 +43,14 @@ def main() -> None:
         raise ValueError("task intent is required")
 
     api_key = os.environ.pop("LLM_API_KEY", None)
-    base_url = os.environ.pop("LLM_BASE_URL", "") or None
-    if not api_key and not base_url:
-        raise RuntimeError(
-            "LLM_API_KEY is required unless LLM_BASE_URL points to a local "
-            "LLM endpoint (for example the bundled Ollama service)"
-        )
+    base_url = os.environ.pop("LLM_BASE_URL", "") or "http://ollama:11434/v1"
     if not api_key:
         # Local OpenAI-compatible endpoints (Ollama) ignore the key, but the
         # OpenHands/LiteLLM client requires a non-empty value.
         api_key = "ollama"
 
-    default_model = (
-        "openai/qwen2.5-coder:7b" if base_url else "groq/llama-3.3-70b-versatile"
-    )
     llm = LLM(
-        model=os.getenv("LLM_MODEL", default_model),
+        model=os.getenv("LLM_MODEL", "openai/qwen3-coder:30b"),
         api_key=SecretStr(api_key),
         base_url=base_url,
         usage_id="kai9000",

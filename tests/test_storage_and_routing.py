@@ -58,11 +58,27 @@ class Kai9000Tests(unittest.TestCase):
         self.assertFalse(result["deployed"])
         self.assertIn("Configure COOLIFY", result["reason"])
 
-    def test_openhands_requires_an_llm_before_starting_a_worker(self):
+    def test_openhands_defaults_to_bundled_llm_without_configuration(self):
         task = Task("task-1", "implement a feature", None)
+        worker_result = {
+            "execution_status": "finished",
+            "validation": "python -m compileall -q .",
+        }
+        completed = subprocess.CompletedProcess(
+            args=[],
+            returncode=0,
+            stdout=f"KAI9000_RESULT={json.dumps(worker_result)}",
+            stderr="",
+        )
         with patch.dict(os.environ, {}, clear=True):
-            with self.assertRaisesRegex(ConfigurationError, "LLM_BASE_URL.*LLM_API_KEY/GROQ_API_KEY"):
+            with patch(
+                "kai9000.orchestrator.subprocess.run", return_value=completed
+            ) as run:
                 self.kai.run_openhands("/tmp/task-1", task, 60)
+        worker_env = run.call_args.kwargs["env"]
+        self.assertEqual(worker_env["LLM_BASE_URL"], "http://ollama:11434/v1")
+        self.assertEqual(worker_env["LLM_MODEL"], "openai/qwen3-coder:30b")
+        self.assertEqual(worker_env["LLM_API_KEY"], "ollama")
 
     def test_openhands_dispatches_sdk_worker_with_workspace_and_llm_config(self):
         task = Task("task-1", "implement a feature", None)
@@ -79,19 +95,17 @@ class Kai9000Tests(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "LLM_API_KEY": "test-key-not-a-real-secret",
-                "LLM_MODEL": "groq/test-model",
+                "LLM_MODEL": "openai/qwen3-coder:30b",
                 "KAI9000_WORKSPACE_VOLUME": "kai9000-workspace",
             },
             clear=True,
         ):
-            with patch.object(self.kai, "groq_enrich", return_value="enriched prompt"):
-                with patch(
-                    "kai9000.orchestrator.subprocess.run", return_value=completed
-                ) as run:
-                    result, validation = self.kai.run_openhands(
-                        "/workspace/task-1", task, 60
-                    )
+            with patch(
+                "kai9000.orchestrator.subprocess.run", return_value=completed
+            ) as run:
+                result, validation = self.kai.run_openhands(
+                    "/workspace/task-1", task, 60
+                )
 
         command = run.call_args.args[0]
         self.assertEqual(command[-2:], ["python", "/app/kai9000/worker.py"])
@@ -100,11 +114,12 @@ class Kai9000Tests(unittest.TestCase):
             "volume-subpath=task-1/agent",
             command,
         )
-        self.assertNotIn("test-key-not-a-real-secret", " ".join(command))
+        # Only the internal dummy key reaches the worker, never a real key.
+        self.assertEqual(run.call_args.kwargs["env"]["LLM_API_KEY"], "ollama")
         self.assertEqual(run.call_args.kwargs["timeout"], 60)
         self.assertEqual(
             json.loads(run.call_args.kwargs["input"])["intent"],
-            "enriched prompt\n\nBefore finishing, run the repository's appropriate "
+            "implement a feature\n\nBefore finishing, run the repository's appropriate "
             "tests and validation commands, fix any failures caused by your changes, "
             "and summarize the results.",
         )

@@ -25,15 +25,11 @@ services:
       ollama:
         condition: service_healthy
     environment:
-      # Optional hosted-provider settings. Leave the keys empty to run fully
-      # local on the bundled Ollama service (no API key required).
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
-      GROQ_API_URL: ${GROQ_API_URL:-https://api.groq.com/openai/v1/chat/completions}
-      LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-openai/qwen2.5-coder:7b}
+      # Bundled local LLM: runs fully local on the Ollama service; no API
+      # key required.
+      LLM_MODEL: ${LLM_MODEL:-openai/qwen3-coder:30b}
       LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:7b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3-coder:30b}
       # Worker containers join this network so they can resolve "ollama".
       # If Coolify renames the network, set this to the actual network name.
       KAI9000_WORKER_NETWORK: ${KAI9000_WORKER_NETWORK:-kai9000-net}

@@ -142,24 +142,21 @@ class OrchestratorFlowTests(unittest.TestCase):
     def run_worker_with_stdout(self, stdout, returncode=0):
         task = Task("task-1", "implement a feature", None)
         result = completed(stdout=stdout, returncode=returncode, stderr="boom")
-        env = {"LLM_API_KEY": "test-key-not-a-real-secret"}
-        with patch.dict(os.environ, env, clear=True):
-            with patch.object(self.kai, "groq_enrich", return_value="prompt"):
-                with patch(
-                    "kai9000.orchestrator.subprocess.run", return_value=result
-                ):
-                    return self.kai.run_openhands("/tmp/agent", task, 60)
+        with patch.dict(os.environ, {}, clear=True):
+            with patch(
+                "kai9000.orchestrator.subprocess.run", return_value=result
+            ):
+                return self.kai.run_openhands("/tmp/agent", task, 60)
 
     def test_run_openhands_worker_nonzero_exit_raises(self):
         task = Task("task-1", "implement a feature", None)
         error = subprocess.CalledProcessError(1, ["docker"], output="", stderr="boom")
-        with patch.dict(os.environ, {"LLM_API_KEY": "k"}, clear=True):
-            with patch.object(self.kai, "groq_enrich", return_value="prompt"):
-                with patch(
-                    "kai9000.orchestrator.subprocess.run", side_effect=error
-                ):
-                    with self.assertRaisesRegex(RuntimeError, "OpenHands worker failed"):
-                        self.kai.run_openhands("/tmp/agent", task, 60)
+        with patch.dict(os.environ, {}, clear=True):
+            with patch(
+                "kai9000.orchestrator.subprocess.run", side_effect=error
+            ):
+                with self.assertRaisesRegex(RuntimeError, "OpenHands worker failed"):
+                    self.kai.run_openhands("/tmp/agent", task, 60)
 
     def test_run_openhands_missing_result_marker_raises(self):
         with self.assertRaisesRegex(RuntimeError, "without a validation result"):
@@ -176,11 +173,10 @@ class OrchestratorFlowTests(unittest.TestCase):
 
     def test_run_openhands_rejects_invalid_workspace_volume(self):
         task = Task("task-1", "implement a feature", None)
-        env = {"LLM_API_KEY": "k", "KAI9000_WORKSPACE_VOLUME": "bad volume!"}
+        env = {"KAI9000_WORKSPACE_VOLUME": "bad volume!"}
         with patch.dict(os.environ, env, clear=True):
-            with patch.object(self.kai, "groq_enrich", return_value="prompt"):
-                with self.assertRaisesRegex(ConfigurationError, "WORKSPACE_VOLUME"):
-                    self.kai.run_openhands("/tmp/agent", task, 60)
+            with self.assertRaisesRegex(ConfigurationError, "WORKSPACE_VOLUME"):
+                self.kai.run_openhands("/tmp/agent", task, 60)
 
     # --- publish_changes() PR flow ----------------------------------------
 
@@ -340,33 +336,6 @@ class OrchestratorFlowTests(unittest.TestCase):
             finally:
                 os.chdir(previous_directory)
 
-    # --- groq_enrich() ------------------------------------------------------
-
-    def test_groq_enrich_without_key_returns_intent(self):
-        with patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(self.kai.groq_enrich("do a thing"), "do a thing")
-
-    def test_groq_enrich_returns_model_content(self):
-        response = MagicMock()
-        response.read.return_value = json.dumps(
-            {"choices": [{"message": {"content": "  enriched task  "}}]}
-        ).encode()
-        response.__enter__ = MagicMock(return_value=response)
-        response.__exit__ = MagicMock(return_value=False)
-        with patch.dict(os.environ, {"GROQ_API_KEY": "k"}, clear=True):
-            with patch(
-                "kai9000.orchestrator.urllib.request.urlopen", return_value=response
-            ):
-                self.assertEqual(self.kai.groq_enrich("do a thing"), "enriched task")
-
-    def test_groq_enrich_falls_back_to_intent_on_error(self):
-        with patch.dict(os.environ, {"GROQ_API_KEY": "k"}, clear=True):
-            with patch(
-                "kai9000.orchestrator.urllib.request.urlopen",
-                side_effect=OSError("network down"),
-            ):
-                self.assertEqual(self.kai.groq_enrich("do a thing"), "do a thing")
-
     # --- deploy() -----------------------------------------------------------
 
     def test_deploy_via_webhook(self):
@@ -428,7 +397,7 @@ class OrchestratorFlowTests(unittest.TestCase):
                 diagnostics = self.kai.diagnostics()
         for key in (
             "llm",
-            "groq_synthesis",
+            "llm_local",
             "openhands_sdk",
             "api_auth",
             "github_webhook_signature",
@@ -437,6 +406,9 @@ class OrchestratorFlowTests(unittest.TestCase):
             "coolify",
         ):
             self.assertIn(key, diagnostics)
+        self.assertNotIn("groq_synthesis", diagnostics)
+        self.assertTrue(diagnostics["llm"])
+        self.assertTrue(diagnostics["llm_local"])
         self.assertFalse(diagnostics["docker_cli"])
         self.assertFalse(diagnostics["docker_daemon"])
 
