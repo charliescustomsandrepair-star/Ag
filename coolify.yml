@@ -27,9 +27,9 @@ services:
     environment:
       # Bundled local LLM: runs fully local on the Ollama service; no API
       # key required.
-      LLM_MODEL: ${LLM_MODEL:-openai/qwen3-coder:30b}
+      LLM_MODEL: ${LLM_MODEL:-openai/brianmatzelle/qwen3-coder-heretic:30b}
       LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3-coder:30b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-brianmatzelle/qwen3-coder-heretic:30b}
       # Worker containers join this network so they can resolve "ollama".
       # If Coolify renames the network, set this to the actual network name.
       KAI9000_WORKER_NETWORK: ${KAI9000_WORKER_NETWORK:-kai9000-net}

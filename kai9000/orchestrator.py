@@ -289,7 +289,7 @@ class Kai9000:
             "PATH": os.getenv("PATH", "/usr/local/bin:/usr/bin:/bin"),
             "HOME": os.getenv("HOME", "/home/kai"),
             "LLM_API_KEY": api_key,
-            "LLM_MODEL": os.getenv("LLM_MODEL", "openai/qwen3-coder:30b"),
+            "LLM_MODEL": os.getenv("LLM_MODEL", "openai/brianmatzelle/qwen3-coder-heretic:30b"),
             "LLM_BASE_URL": base_url,
             "PYTHONPATH": "/app",
         }

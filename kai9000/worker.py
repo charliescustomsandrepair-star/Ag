@@ -50,7 +50,7 @@ def main() -> None:
         api_key = "ollama"
 
     llm = LLM(
-        model=os.getenv("LLM_MODEL", "openai/qwen3-coder:30b"),
+        model=os.getenv("LLM_MODEL", "openai/brianmatzelle/qwen3-coder-heretic:30b"),
         api_key=SecretStr(api_key),
         base_url=base_url,
         usage_id="kai9000",

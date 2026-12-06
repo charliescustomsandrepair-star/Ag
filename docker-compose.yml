@@ -39,8 +39,8 @@ services:
       KAI9000_WORKSPACE_VOLUME: ${KAI9000_WORKSPACE_VOLUME:-kai9000-workspace}
       # Bundled local LLM: the Ollama service needs no API key.
       LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
-      LLM_MODEL: ${LLM_MODEL:-openai/qwen3-coder:30b}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3-coder:30b}
+      LLM_MODEL: ${LLM_MODEL:-openai/brianmatzelle/qwen3-coder-heretic:30b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-brianmatzelle/qwen3-coder-heretic:30b}
       # Worker containers join this network so they can resolve "ollama".
       KAI9000_WORKER_NETWORK: ${KAI9000_WORKER_NETWORK:-kai9000-net}
     group_add:

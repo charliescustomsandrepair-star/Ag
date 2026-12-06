@@ -22,8 +22,8 @@ configuration.
 
 - The `ollama` service (official `ollama/ollama` image) serves the model on the internal
   Compose network at `http://ollama:11434/v1`; port 11434 is not published to the host.
-- Default model: `qwen3-coder:30b` (`OLLAMA_MODEL`), exposed to OpenHands as
-  `LLM_MODEL=openai/qwen3-coder:30b`. Qwen3-Coder 30B is a code-specialized model with
+- Default model: `brianmatzelle/qwen3-coder-heretic:30b` (`OLLAMA_MODEL`), exposed to OpenHands as
+  `LLM_MODEL=openai/brianmatzelle/qwen3-coder-heretic:30b`. Qwen3-Coder 30B is a code-specialized model with
   tool-calling support and a 256k context window. Point `OLLAMA_MODEL`/`LLM_MODEL` at a
   different tag if you prefer another local model. `./scripts/pull_model.sh` downloads the
   model into the `ollama-models` volume and is idempotent — bootstrap runs it automatically.
@@ -71,7 +71,7 @@ to the OpenHands worker or saved in SQLite.
 Create a Docker Compose application in Coolify and set its compose file to `coolify.yml`.
 Configure `KAI9000_API_TOKEN` in Coolify — no LLM key is needed, the bundled Ollama service
 runs the model locally (pull it once with `./scripts/pull_model.sh` or
-`docker compose exec ollama ollama pull qwen3-coder:30b`). Set the optional Coolify
+`docker compose exec ollama ollama pull brianmatzelle/qwen3-coder-heretic:30b`). Set the optional Coolify
 deployment variables if tasks should trigger deployments. Expose port `9000` behind HTTPS
 and preserve the declared data/workspace/model volumes. If Coolify renames the Compose
 network, set `KAI9000_WORKER_NETWORK` to the actual network name so worker containers can

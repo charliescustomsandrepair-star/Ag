@@ -38,7 +38,7 @@ if [ -f .env ]; then
   set +a
 fi
 
-check_pass "Bundled local LLM (qwen3-coder:30b via Ollama) - no API key required"
+check_pass "Bundled local LLM (brianmatzelle/qwen3-coder-heretic:30b via Ollama) - no API key required"
 
 if [ -n "${KAI9000_API_TOKEN:-}" ]; then
   check_pass "KAI9000_API_TOKEN configured"
