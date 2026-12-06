@@ -11,6 +11,96 @@ from .storage import Store
 
 MAX_REQUEST_BYTES = 1_048_576
 
+CHAT_PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kai 9000</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #eee; }
+  header { padding: 12px 16px; background: #1c1c1c; font-size: 20px; font-weight: 700; }
+  #log { padding: 12px 16px 120px; }
+  .msg { margin: 10px 0; padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; word-break: break-word; }
+  .you { background: #1f3a5f; }
+  .kai { background: #222; }
+  .status { color: #999; font-size: 14px; }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; background: #1c1c1c; padding: 10px; }
+  #token { width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 8px; font-size: 14px; }
+  #row { display: flex; gap: 8px; }
+  #text { flex: 1; padding: 12px; font-size: 17px; }
+  #send { padding: 12px 20px; font-size: 17px; font-weight: 700; }
+</style>
+</head>
+<body>
+<header>Kai 9000</header>
+<div id="log"></div>
+<footer>
+  <input id="token" type="password" placeholder="API token (saved on this device)">
+  <div id="row">
+    <input id="text" type="text" placeholder="Tell Kai 9000 what to do...">
+    <button id="send">Send</button>
+  </div>
+</footer>
+<script>
+const log = document.getElementById('log');
+const tokenBox = document.getElementById('token');
+const textBox = document.getElementById('text');
+tokenBox.value = localStorage.getItem('kai9000_token') || '';
+tokenBox.addEventListener('change', () => localStorage.setItem('kai9000_token', tokenBox.value.trim()));
+
+function add(cls, text) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.textContent = text;
+  log.appendChild(d);
+  window.scrollTo(0, document.body.scrollHeight);
+  return d;
+}
+
+async function poll(id, statusEl) {
+  for (;;) {
+    const r = await fetch('/tasks/' + id, { headers: { 'Authorization': 'Bearer ' + tokenBox.value.trim() } });
+    const t = await r.json();
+    if (!r.ok) { statusEl.textContent = 'Error: ' + (t.error || r.status); return; }
+    statusEl.textContent = 'Kai 9000: ' + t.status + '...';
+    if (t.status === 'succeeded' || t.status === 'failed') {
+      statusEl.remove();
+      add('kai', typeof t.result === 'string' ? t.result : JSON.stringify(t.result, null, 2));
+      return;
+    }
+    await new Promise(res => setTimeout(res, 3000));
+  }
+}
+
+async function send() {
+  const intent = textBox.value.trim();
+  if (!intent) return;
+  if (!tokenBox.value.trim()) { add('kai', 'Paste your API token in the box above first.'); return; }
+  add('you', intent);
+  textBox.value = '';
+  const statusEl = add('kai status', 'Kai 9000: sending...');
+  try {
+    const r = await fetch('/tasks', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + tokenBox.value.trim(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ intent })
+    });
+    const t = await r.json();
+    if (!r.ok) { statusEl.textContent = 'Error: ' + (t.error || r.status); return; }
+    poll(t.id, statusEl);
+  } catch (e) {
+    statusEl.textContent = 'Error: ' + e.message;
+  }
+}
+
+document.getElementById('send').addEventListener('click', send);
+textBox.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+</script>
+</body>
+</html>
+"""
+
 
 class RequestTooLargeError(ValueError):
     pass
@@ -88,9 +178,20 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def send_html(self, status: int, html: str) -> None:
+        body = html.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self) -> None:
         path = urlparse(self.path).path
-        if path == "/health":
+        if path in ("/", "/chat"):
+            self.send_html(200, CHAT_PAGE)
+        elif path == "/health":
             diagnostics = kai.diagnostics()
             required_ready = all(
                 diagnostics[name]
